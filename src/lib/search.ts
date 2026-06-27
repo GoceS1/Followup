@@ -17,10 +17,18 @@ export function leadMatchesSearch(lead: Lead, query: string): boolean {
   if (normalize(lead.first_name).includes(q)) return true;
   if (normalize(lead.last_name).includes(q)) return true;
   if (normalize(lead.note).includes(q)) return true;
+  if (normalize(lead.address).includes(q)) return true;
+  if (lead.second_homeowner_name && normalize(lead.second_homeowner_name).includes(q)) {
+    return true;
+  }
 
   const queryDigits = digitsOnly(query);
   if (queryDigits.length > 0) {
-    return digitsOnly(lead.phone).includes(queryDigits);
+    if (digitsOnly(lead.phone).includes(queryDigits)) return true;
+    if (lead.second_phone && digitsOnly(lead.second_phone).includes(queryDigits)) {
+      return true;
+    }
+    return false;
   }
 
   return false;

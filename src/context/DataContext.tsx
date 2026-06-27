@@ -8,36 +8,36 @@ import React, {
 } from 'react';
 import {
   addLead as dbAddLead,
+  addScheduledFollowUp as dbAddScheduledFollowUp,
   getAllLeads,
+  getAllScheduledFollowUps,
   getAllSentFollowUps,
   initDatabase,
   markFollowUpSent,
+  markScheduledFollowUpSent,
   resetDemoData,
   updateLeadStage,
   updateLeadNote,
 } from '../lib/database';
 import { buildFollowUpList } from '../lib/followups';
-import { FollowUpItem, Lead, SentFollowUp, Stage } from '../lib/types';
+import { FollowUpItem, Lead, NewLeadInput, ScheduledFollowUp, SentFollowUp, Stage } from '../lib/types';
 
 interface DataContextValue {
   leads: Lead[];
   sentFollowUps: SentFollowUp[];
+  scheduledFollowUps: ScheduledFollowUp[];
   followUps: FollowUpItem[];
   loading: boolean;
   refresh: () => Promise<void>;
-  addLead: (
-    firstName: string,
-    lastName: string,
-    phone: string,
-    note: string,
-    stage?: Stage
+  addLead: (input: NewLeadInput) => Promise<Lead>;
+  addScheduledFollowUp: (
+    leadId: number,
+    messageText: string,
+    dueDateISO: string
   ) => Promise<void>;
   moveLead: (leadId: number, stage: Stage) => Promise<void>;
   updateLeadNote: (leadId: number, note: string) => Promise<void>;
-  sendFollowUp: (
-    item: FollowUpItem,
-    messageText: string
-  ) => Promise<void>;
+  sendFollowUp: (item: FollowUpItem, messageText: string) => Promise<void>;
   resetDemoData: () => Promise<void>;
 }
 
@@ -46,15 +46,18 @@ const DataContext = createContext<DataContextValue | null>(null);
 export function DataProvider({ children }: { children: React.ReactNode }) {
   const [leads, setLeads] = useState<Lead[]>([]);
   const [sentFollowUps, setSentFollowUps] = useState<SentFollowUp[]>([]);
+  const [scheduledFollowUps, setScheduledFollowUps] = useState<ScheduledFollowUp[]>([]);
   const [loading, setLoading] = useState(true);
 
   const refresh = useCallback(async () => {
-    const [leadsData, sentData] = await Promise.all([
+    const [leadsData, sentData, scheduledData] = await Promise.all([
       getAllLeads(),
       getAllSentFollowUps(),
+      getAllScheduledFollowUps(),
     ]);
     setLeads(leadsData);
     setSentFollowUps(sentData);
+    setScheduledFollowUps(scheduledData);
   }, []);
 
   useEffect(() => {
@@ -66,19 +69,22 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   }, [refresh]);
 
   const followUps = useMemo(
-    () => buildFollowUpList(leads, sentFollowUps),
-    [leads, sentFollowUps]
+    () => buildFollowUpList(leads, sentFollowUps, scheduledFollowUps),
+    [leads, sentFollowUps, scheduledFollowUps]
   );
 
   const addLead = useCallback(
-    async (
-      firstName: string,
-      lastName: string,
-      phone: string,
-      note: string,
-      stage: Stage = 'New Lead'
-    ) => {
-      await dbAddLead(firstName, lastName, phone, note, stage);
+    async (input: NewLeadInput) => {
+      const lead = await dbAddLead(input);
+      await refresh();
+      return lead;
+    },
+    [refresh]
+  );
+
+  const addScheduledFollowUp = useCallback(
+    async (leadId: number, messageText: string, dueDateISO: string) => {
+      await dbAddScheduledFollowUp(leadId, messageText, dueDateISO);
       await refresh();
     },
     [refresh]
@@ -102,12 +108,21 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
 
   const sendFollowUp = useCallback(
     async (item: FollowUpItem, messageText: string) => {
-      await markFollowUpSent(
-        item.lead.id,
-        item.lead.stage,
-        item.sequenceIndex,
-        messageText
-      );
+      if (item.kind === 'scheduled' && item.scheduledId != null) {
+        await markScheduledFollowUpSent(
+          item.scheduledId,
+          item.lead.id,
+          item.lead.stage,
+          messageText
+        );
+      } else if (item.sequenceIndex != null) {
+        await markFollowUpSent(
+          item.lead.id,
+          item.lead.stage,
+          item.sequenceIndex,
+          messageText
+        );
+      }
       await refresh();
     },
     [refresh]
@@ -122,16 +137,31 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     () => ({
       leads,
       sentFollowUps,
+      scheduledFollowUps,
       followUps,
       loading,
       refresh,
       addLead,
+      addScheduledFollowUp,
       moveLead,
       updateLeadNote: updateNote,
       sendFollowUp,
       resetDemoData: resetDemo,
     }),
-    [leads, sentFollowUps, followUps, loading, refresh, addLead, moveLead, updateNote, sendFollowUp, resetDemo]
+    [
+      leads,
+      sentFollowUps,
+      scheduledFollowUps,
+      followUps,
+      loading,
+      refresh,
+      addLead,
+      addScheduledFollowUp,
+      moveLead,
+      updateNote,
+      sendFollowUp,
+      resetDemo,
+    ]
   );
 
   return <DataContext.Provider value={value}>{children}</DataContext.Provider>;

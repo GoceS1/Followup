@@ -9,7 +9,7 @@ import {
   View,
 } from 'react-native';
 import { useData } from '../context/DataContext';
-import { urgencyColor, urgencyLabel } from '../lib/followups';
+import { followUpItemKey, urgencyColor, urgencyLabel } from '../lib/followups';
 import { normalizePhoneForSms } from '../lib/phone';
 import { fonts } from '../lib/fonts';
 import { colors, radius, spacing, typography } from '../lib/theme';
@@ -34,7 +34,7 @@ export function FollowUpCard({
 
   useEffect(() => {
     setEditing(false);
-  }, [item.lead.id, item.sequenceIndex]);
+  }, [followUpItemKey(item)]);
 
   const handleSend = async () => {
     const phone = normalizePhoneForSms(item.lead.phone);
@@ -69,7 +69,9 @@ export function FollowUpCard({
                 { backgroundColor: STAGE_COLORS[item.lead.stage] },
               ]}
             />
-            <Text style={styles.stage}>{item.lead.stage}</Text>
+            <Text style={styles.stage}>
+              {item.kind === 'scheduled' ? 'Scheduled' : item.lead.stage}
+            </Text>
           </View>
         </View>
         <Text style={[styles.timing, { color: urgencyColor(item.urgency) }]}>

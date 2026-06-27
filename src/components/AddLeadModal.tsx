@@ -30,6 +30,9 @@ export function AddLeadModal({ visible, onClose }: Props) {
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
   const [phone, setPhone] = useState('');
+  const [secondHomeownerName, setSecondHomeownerName] = useState('');
+  const [secondPhone, setSecondPhone] = useState('');
+  const [address, setAddress] = useState('');
   const [note, setNote] = useState('');
   const [stage, setStage] = useState<Stage>('New Lead');
   const [stagePickerOpen, setStagePickerOpen] = useState(false);
@@ -39,6 +42,9 @@ export function AddLeadModal({ visible, onClose }: Props) {
     setFirstName('');
     setLastName('');
     setPhone('');
+    setSecondHomeownerName('');
+    setSecondPhone('');
+    setAddress('');
     setNote('');
     setStage('New Lead');
     setStagePickerOpen(false);
@@ -63,6 +69,14 @@ export function AddLeadModal({ visible, onClose }: Props) {
       Alert.alert('Invalid phone', 'Enter a valid 10-digit US phone number.');
       return;
     }
+    if (secondPhone.trim() && !isValidUsPhone(secondPhone)) {
+      Alert.alert('Invalid phone', 'Enter a valid 10-digit US phone number for the second contact.');
+      return;
+    }
+    if (!address.trim()) {
+      Alert.alert('Missing address', 'Enter the property address for this lead.');
+      return;
+    }
     if (!note.trim()) {
       Alert.alert('Missing note', 'Add a note so you remember this lead.');
       return;
@@ -70,7 +84,16 @@ export function AddLeadModal({ visible, onClose }: Props) {
 
     setSaving(true);
     try {
-      await addLead(firstName, lastName, phone, note, stage);
+      await addLead({
+        firstName,
+        lastName,
+        phone,
+        secondHomeownerName: secondHomeownerName.trim() || undefined,
+        secondPhone: secondPhone.trim() || undefined,
+        address,
+        note,
+        stage,
+      });
       handleClose();
     } catch {
       Alert.alert('Error', 'Could not save lead. Try again.');
@@ -100,6 +123,7 @@ export function AddLeadModal({ visible, onClose }: Props) {
           >
             <Text style={styles.title}>Add Lead</Text>
 
+            <Text style={styles.sectionHeading}>Primary homeowner</Text>
             <View style={styles.field}>
               <Text style={styles.label}>First name</Text>
               <TextInput
@@ -135,6 +159,48 @@ export function AddLeadModal({ visible, onClose }: Props) {
                 placeholder="(555) 123-4567"
                 placeholderTextColor={colors.textTertiary}
                 keyboardType="phone-pad"
+              />
+            </View>
+
+            <Text style={styles.sectionHeading}>Second contact (optional)</Text>
+            <Text style={styles.sectionHint}>
+              Backup person to reach if the primary homeowner is unavailable.
+            </Text>
+            <View style={styles.field}>
+              <Text style={styles.label}>Name</Text>
+              <TextInput
+                value={secondHomeownerName}
+                onChangeText={setSecondHomeownerName}
+                style={styles.fieldControl}
+                placeholder="Spouse or co-owner"
+                placeholderTextColor={colors.textTertiary}
+                autoCapitalize="words"
+                autoCorrect={false}
+              />
+            </View>
+
+            <View style={styles.field}>
+              <Text style={styles.label}>Phone</Text>
+              <TextInput
+                value={secondPhone}
+                onChangeText={(t) => setSecondPhone(formatPhoneInput(t))}
+                style={styles.fieldControl}
+                placeholder="(555) 123-4567"
+                placeholderTextColor={colors.textTertiary}
+                keyboardType="phone-pad"
+              />
+            </View>
+
+            <Text style={styles.sectionHeading}>Property</Text>
+            <View style={styles.field}>
+              <Text style={styles.label}>Address</Text>
+              <TextInput
+                value={address}
+                onChangeText={setAddress}
+                style={styles.fieldControl}
+                placeholder="123 Main St, Austin, TX 78701"
+                placeholderTextColor={colors.textTertiary}
+                autoCapitalize="words"
               />
             </View>
 
@@ -243,6 +309,8 @@ const styles = StyleSheet.create({
   overlay: {
     flex: 1,
     justifyContent: 'flex-end',
+    zIndex: 1000,
+    elevation: 1000,
   },
   backdrop: {
     ...StyleSheet.absoluteFillObject,
@@ -273,6 +341,20 @@ const styles = StyleSheet.create({
     fontSize: typography.heading,
     color: colors.text,
     marginBottom: spacing.md,
+  },
+  sectionHeading: {
+    fontFamily: fonts.semibold,
+    fontSize: typography.caption,
+    color: colors.text,
+    marginBottom: 4,
+    marginTop: spacing.xs,
+  },
+  sectionHint: {
+    fontFamily: fonts.regular,
+    fontSize: typography.small,
+    color: colors.textTertiary,
+    lineHeight: 18,
+    marginBottom: spacing.sm,
   },
   field: {
     marginBottom: 14,

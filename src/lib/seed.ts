@@ -1,20 +1,32 @@
 import { FOLLOW_UP_SEQUENCES, formatMessage } from './sequences';
 import { Stage } from './types';
 
+export const SEED_VERSION = 4;
+
 export type SeedSent = {
   sequenceIndex: number;
   sentDaysAgo: number;
+};
+
+export type SeedScheduled = {
+  message: string;
+  dueDaysFromNow: number;
 };
 
 export type SeedLead = {
   firstName: string;
   lastName: string;
   phone: string;
+  secondHomeownerName?: string;
+  secondPhone?: string;
+  address: string;
   note: string;
   stage: Stage;
   stageEnteredDaysAgo: number;
   createdDaysAgo?: number;
+  assignedToId?: string;
   sent?: SeedSent[];
+  scheduled?: SeedScheduled[];
 };
 
 function daysAgoISO(days: number): string {
@@ -24,12 +36,23 @@ function daysAgoISO(days: number): string {
   return d.toISOString();
 }
 
+function daysFromNowISO(days: number): string {
+  const d = new Date();
+  d.setDate(d.getDate() + days);
+  d.setHours(0, 0, 0, 0);
+  return d.toISOString();
+}
+
 export function seedStageEnteredAt(daysAgo: number): string {
   return daysAgoISO(daysAgo);
 }
 
 export function seedCreatedAt(lead: SeedLead): string {
   return daysAgoISO(lead.createdDaysAgo ?? lead.stageEnteredDaysAgo);
+}
+
+export function seedDueDate(dueDaysFromNow: number): string {
+  return daysFromNowISO(dueDaysFromNow);
 }
 
 export function seedSentMessage(
@@ -42,111 +65,113 @@ export function seedSentMessage(
   return formatMessage(template, firstName);
 }
 
+/** Demo data tuned for today — mix of overdue, due now, upcoming, and manual scheduled. */
 export const DEMO_LEADS: SeedLead[] = [
-  // New Lead
   {
-    firstName: 'Sarah',
-    lastName: 'Chen',
-    phone: '(737) 555-0198',
-    note: 'Door knock — high bill, wants callback after 5pm.',
+    firstName: 'Jordan',
+    lastName: 'Reyes',
+    phone: '(512) 555-0142',
+    address: '1842 Oak Crest Dr, Austin, TX 78745',
+    note: 'Knocked today — bill ~$340/mo. Wife home after 6. Text first.',
     stage: 'New Lead',
     stageEnteredDaysAgo: 0,
     sent: [],
   },
   {
-    firstName: 'Michael',
-    lastName: 'Park',
-    phone: '(512) 555-0231',
-    note: 'Referral from neighbor on Oak St. Roof faces south.',
-    stage: 'New Lead',
-    stageEnteredDaysAgo: 4,
-    sent: [],
-  },
-  {
-    firstName: 'Elena',
-    lastName: 'Vasquez',
-    phone: '(210) 555-0314',
-    note: 'Met at home show. Asked about battery backup.',
-    stage: 'New Lead',
-    stageEnteredDaysAgo: 2,
-    sent: [{ sequenceIndex: 0, sentDaysAgo: 2 }],
-  },
-  {
-    firstName: 'Tyler',
-    lastName: 'Brooks',
-    phone: '(469) 555-0442',
-    note: 'Canvass lead — spouse travels, prefers text first.',
+    firstName: 'Michelle',
+    lastName: 'Tran',
+    phone: '(737) 555-0198',
+    secondHomeownerName: 'David Tran',
+    secondPhone: '(737) 555-0199',
+    address: '9021 Mesa Ridge Ln, Austin, TX 78749',
+    note: 'Interested but said “text me next week.” Scheduled follow-up set.',
     stage: 'New Lead',
     stageEnteredDaysAgo: 1,
     sent: [{ sequenceIndex: 0, sentDaysAgo: 1 }],
-  },
-  {
-    firstName: 'Nina',
-    lastName: 'Patel',
-    phone: '(713) 555-0528',
-    note: 'HOA approval needed before install. Send docs.',
-    stage: 'New Lead',
-    stageEnteredDaysAgo: 6,
-    sent: [
-      { sequenceIndex: 0, sentDaysAgo: 6 },
-      { sequenceIndex: 1, sentDaysAgo: 4 },
+    scheduled: [
+      {
+        message:
+          'Hey Michelle, checking in like we talked — still good to chat about solar this week? – Arial',
+        dueDaysFromNow: 6,
+      },
     ],
   },
-  // Demo Scheduled
+  {
+    firstName: 'Devon',
+    lastName: 'Hart',
+    phone: '(469) 555-0231',
+    address: '5510 Brodie Ln #204, Austin, TX 78745',
+    note: 'Missed first touch — day-2 sequence is overdue.',
+    stage: 'New Lead',
+    stageEnteredDaysAgo: 4,
+    sent: [{ sequenceIndex: 0, sentDaysAgo: 4 }],
+  },
+  {
+    firstName: 'Priya',
+    lastName: 'Shah',
+    phone: '(713) 555-0314',
+    secondHomeownerName: 'Raj Shah',
+    secondPhone: '(713) 555-0315',
+    address: '3308 Deer Creek Path, Round Rock, TX 78681',
+    note: 'Home show lead. Wants numbers before spouse gets back Friday.',
+    stage: 'New Lead',
+    stageEnteredDaysAgo: 2,
+    assignedToId: 'sofia',
+    sent: [{ sequenceIndex: 0, sentDaysAgo: 2 }],
+    scheduled: [
+      {
+        message:
+          'Hey Priya, hope the week’s going well — ready to walk through savings when you are. – Arial',
+        dueDaysFromNow: 0,
+      },
+    ],
+  },
   {
     firstName: 'Marcus',
     lastName: 'Reed',
-    phone: '(512) 555-0142',
-    note: 'Demo Thu 2pm. Two-story, shade from oak on west roof.',
-    stage: 'Demo Scheduled',
-    stageEnteredDaysAgo: 2,
-    sent: [],
-  },
-  {
-    firstName: 'Diane',
-    lastName: 'Foster',
-    phone: '(512) 555-0619',
-    note: 'Zoom demo scheduled — send proposal PDF beforehand.',
+    phone: '(512) 555-0442',
+    address: '7712 Scenic Brook Dr, Austin, TX 78736',
+    note: 'Demo tomorrow 2pm. Confirm gate code 8821.',
     stage: 'Demo Scheduled',
     stageEnteredDaysAgo: 1,
     sent: [{ sequenceIndex: 0, sentDaysAgo: 1 }],
-  },
-  {
-    firstName: 'Ryan',
-    lastName: "O'Brien",
-    phone: '(737) 555-0733',
-    note: 'In-person demo today. Wants monthly payment estimate.',
-    stage: 'Demo Scheduled',
-    stageEnteredDaysAgo: 0,
-    sent: [],
   },
   {
     firstName: 'Keisha',
     lastName: 'Washington',
-    phone: '(210) 555-0847',
-    note: 'Rescheduled once — confirm address gate code 4421.',
+    phone: '(210) 555-0528',
+    address: '12004 Tech Ridge Blvd, Austin, TX 78753',
+    note: 'Demo was today — send recap tonight if no reply.',
     stage: 'Demo Scheduled',
-    stageEnteredDaysAgo: 3,
-    sent: [
-      { sequenceIndex: 0, sentDaysAgo: 3 },
-      { sequenceIndex: 1, sentDaysAgo: 2 },
-    ],
+    stageEnteredDaysAgo: 0,
+    sent: [],
   },
-  // Demo Done
   {
     firstName: 'James',
     lastName: 'Wilson',
-    phone: '(512) 555-0912',
-    note: 'Liked savings numbers. Comparing one other quote.',
+    phone: '(512) 555-0619',
+    secondHomeownerName: 'Sarah Wilson',
+    secondPhone: '(512) 555-0620',
+    address: '4401 Spicewood Springs Rd, Austin, TX 78759',
+    note: 'Demo done Monday. Comparing one other quote — follow up Wed.',
     stage: 'Demo Done',
-    stageEnteredDaysAgo: 3,
-    sent: [{ sequenceIndex: 0, sentDaysAgo: 3 }],
+    stageEnteredDaysAgo: 2,
+    assignedToId: 'marcus',
+    sent: [{ sequenceIndex: 0, sentDaysAgo: 2 }],
+    scheduled: [
+      {
+        message:
+          'Hey James, any questions after looking over the proposal? Happy to hop on a quick call. – Arial',
+        dueDaysFromNow: 1,
+      },
+    ],
   },
   {
     firstName: 'Lisa',
     lastName: 'Nguyen',
-    phone: '(737) 555-1024',
-    note: 'Demo went well — follow up on tax credit details.',
+    phone: '(737) 555-0733',
+    address: '2100 Burton Dr, Austin, TX 78741',
+    note: 'Loved savings slide. Day-0 follow-up due now.',
     stage: 'Demo Done',
     stageEnteredDaysAgo: 0,
     sent: [],
@@ -154,107 +179,101 @@ export const DEMO_LEADS: SeedLead[] = [
   {
     firstName: 'Carlos',
     lastName: 'Mendez',
-    phone: '(469) 555-1136',
-    note: 'Needs spouse sign-off. Send summary email tonight.',
+    phone: '(469) 555-0847',
+    secondHomeownerName: 'Maria Mendez',
+    secondPhone: '(469) 555-0848',
+    address: '8901 N Lamar Blvd, Austin, TX 78753',
+    note: 'Needs co-signer — manual reminder overdue from last week.',
     stage: 'Demo Done',
-    stageEnteredDaysAgo: 5,
+    stageEnteredDaysAgo: 8,
     sent: [
-      { sequenceIndex: 0, sentDaysAgo: 5 },
-      { sequenceIndex: 1, sentDaysAgo: 3 },
+      { sequenceIndex: 0, sentDaysAgo: 8 },
+      { sequenceIndex: 1, sentDaysAgo: 6 },
+    ],
+    scheduled: [
+      {
+        message:
+          'Hey Carlos, circling back on next steps — did you get a chance to talk with your co-signer? – Arial',
+        dueDaysFromNow: -3,
+      },
     ],
   },
-  // Credit Check
   {
     firstName: 'Amanda',
     lastName: 'Hughes',
-    phone: '(713) 555-1248',
-    note: 'Submitted app. Expecting results by Friday.',
+    phone: '(713) 555-0912',
+    address: '1520 Alaskan Way, Cedar Park, TX 78613',
+    note: 'Credit check submitted — waiting on lender.',
     stage: 'Credit Check',
-    stageEnteredDaysAgo: 4,
-    sent: [{ sequenceIndex: 0, sentDaysAgo: 4 }],
+    stageEnteredDaysAgo: 3,
+    sent: [{ sequenceIndex: 0, sentDaysAgo: 3 }],
   },
   {
     firstName: 'Robert',
     lastName: 'Kim',
-    phone: '(512) 555-1350',
-    note: 'Credit pull authorized. Prefers 20-year loan term.',
+    phone: '(512) 555-1024',
+    address: '6800 West Gate Blvd, Austin, TX 78745',
+    note: 'Credit pull authorized today.',
     stage: 'Credit Check',
     stageEnteredDaysAgo: 0,
-    sent: [],
-  },
-  // Credit Fail
-  {
-    firstName: 'James',
-    lastName: 'Torres',
-    phone: '(210) 555-0167',
-    note: 'Credit declined — discuss cash / PPA options.',
-    stage: 'Credit Fail',
-    stageEnteredDaysAgo: 5,
     sent: [],
   },
   {
     firstName: 'Patricia',
     lastName: 'Moore',
-    phone: '(737) 555-1462',
-    note: 'Co-signer may be available. Call back Monday.',
+    phone: '(737) 555-1136',
+    secondHomeownerName: 'Tom Moore',
+    secondPhone: '(737) 555-1137',
+    address: '903 E 38th 1/2 St, Austin, TX 78705',
+    note: 'Credit fail — co-signer might work. Callback overdue.',
     stage: 'Credit Fail',
-    stageEnteredDaysAgo: 3,
-    sent: [{ sequenceIndex: 0, sentDaysAgo: 3 }],
+    stageEnteredDaysAgo: 5,
+    sent: [],
+    scheduled: [
+      {
+        message:
+          'Hey Patricia, wanted to follow up on alternate financing options whenever you have a minute. – Arial',
+        dueDaysFromNow: -2,
+      },
+    ],
   },
-  // Sale Closed — no follow-ups
+  {
+    firstName: 'Hannah',
+    lastName: 'Lee',
+    phone: '(512) 555-1248',
+    address: '2201 Far West Blvd, Austin, TX 78731',
+    note: 'Out of town — asked to text when she’s back (tomorrow).',
+    stage: 'Reschedule',
+    stageEnteredDaysAgo: 2,
+    sent: [{ sequenceIndex: 0, sentDaysAgo: 2 }],
+    scheduled: [
+      {
+        message:
+          'Hey Hannah, welcome back — want to lock in a new demo time this week? – Arial',
+        dueDaysFromNow: 1,
+      },
+    ],
+  },
   {
     firstName: 'David',
     lastName: 'Walsh',
-    phone: '(512) 555-1574',
-    note: 'Signed 18-panel system. Install scheduled next month.',
+    phone: '(512) 555-1350',
+    address: '11804 Bell Avenue, Austin, TX 78759',
+    note: 'Closed last week — install scheduled.',
     stage: 'Sale Closed',
-    stageEnteredDaysAgo: 10,
-    createdDaysAgo: 45,
+    stageEnteredDaysAgo: 7,
+    createdDaysAgo: 28,
   },
   {
     firstName: 'Monica',
     lastName: 'Rivera',
-    phone: '(469) 555-1686',
-    note: 'Closed with battery add-on. Referred her sister.',
+    phone: '(469) 555-1462',
+    secondHomeownerName: 'Luis Rivera',
+    secondPhone: '(469) 555-1463',
+    address: '9600 Escarpment Blvd, Austin, TX 78749',
+    note: 'Closed with battery add-on.',
     stage: 'Sale Closed',
-    stageEnteredDaysAgo: 2,
-    createdDaysAgo: 20,
-  },
-  {
-    firstName: 'Greg',
-    lastName: 'Sanders',
-    phone: '(713) 555-1798',
-    note: 'Full roof replacement bundled with solar.',
-    stage: 'Sale Closed',
-    stageEnteredDaysAgo: 30,
-    createdDaysAgo: 60,
-  },
-  // Reschedule
-  {
-    firstName: 'Hannah',
-    lastName: 'Lee',
-    phone: '(512) 555-1810',
-    note: 'Out of town until the 15th — text to reschedule.',
-    stage: 'Reschedule',
     stageEnteredDaysAgo: 3,
-    sent: [{ sequenceIndex: 0, sentDaysAgo: 3 }],
-  },
-  {
-    firstName: 'Brandon',
-    lastName: 'Scott',
-    phone: '(737) 555-1922',
-    note: 'Missed demo — works nights, try mornings only.',
-    stage: 'Reschedule',
-    stageEnteredDaysAgo: 1,
-    sent: [],
-  },
-  {
-    firstName: 'Olivia',
-    lastName: 'Grant',
-    phone: '(210) 555-2034',
-    note: 'Asked to push demo to next week. Flexible on time.',
-    stage: 'Reschedule',
-    stageEnteredDaysAgo: 0,
-    sent: [],
+    createdDaysAgo: 18,
   },
 ];

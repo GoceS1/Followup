@@ -125,14 +125,16 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.35)',
     justifyContent: 'flex-end',
+    zIndex: 1000,
+    elevation: 1000,
   },
   sheet: {
     backgroundColor: colors.surface,
     borderTopLeftRadius: radius.xl,
     borderTopRightRadius: radius.xl,
     paddingHorizontal: spacing.lg,
-    paddingBottom: spacing.xl,
-    maxHeight: '78%',
+    paddingBottom: spacing.xl + 24,
+    maxHeight: '85%',
   },
   handle: {
     width: 36,

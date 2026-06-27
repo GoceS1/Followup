@@ -12,6 +12,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ChangeStageSheet } from './ChangeStageSheet';
 import { LineChevron } from './LineChevron';
 import { LeadCard } from './LeadCard';
+import { LeadDetailScreen } from './LeadDetailScreen';
 import { Toast, MoveToastData } from './Toast';
 import { useData } from '../context/DataContext';
 import { getPipelineNext } from '../lib/pipeline';
@@ -32,6 +33,7 @@ function StageSection({
   onToggle,
   onAdvance,
   onOtherStage,
+  onOpenDetail,
 }: {
   stage: Stage;
   leads: Lead[];
@@ -40,6 +42,7 @@ function StageSection({
   onToggle: () => void;
   onAdvance: (lead: Lead) => void;
   onOtherStage: (lead: Lead) => void;
+  onOpenDetail: (lead: Lead) => void;
 }) {
   const isOpen = expandLocked || expanded;
 
@@ -68,6 +71,7 @@ function StageSection({
                 lead={lead}
                 onAdvance={onAdvance}
                 onOtherStage={onOtherStage}
+                onOpenDetail={onOpenDetail}
               />
             ))
           )}
@@ -81,6 +85,7 @@ export function KanbanScreen() {
   const { leads, moveLead } = useData();
   const insets = useSafeAreaInsets();
   const [selectedLead, setSelectedLead] = useState<Lead | null>(null);
+  const [detailLead, setDetailLead] = useState<Lead | null>(null);
   const [expandedStages, setExpandedStages] = useState<Record<Stage, boolean>>(collapsedState);
   const [searchQuery, setSearchQuery] = useState('');
   const [toast, setToast] = useState<MoveToastData | null>(null);
@@ -180,7 +185,7 @@ export function KanbanScreen() {
           <TextInput
             value={searchQuery}
             onChangeText={setSearchQuery}
-            placeholder="Search name or phone"
+            placeholder="Search name, phone, or address"
             placeholderTextColor={colors.textTertiary}
             style={styles.searchInput}
             autoCapitalize="none"
@@ -213,6 +218,7 @@ export function KanbanScreen() {
               onToggle={() => toggleStage(stage)}
               onAdvance={handleAdvance}
               onOtherStage={setSelectedLead}
+              onOpenDetail={setDetailLead}
             />
           ))
         )}
@@ -222,6 +228,11 @@ export function KanbanScreen() {
         lead={selectedLead}
         onClose={() => setSelectedLead(null)}
         onSelectStage={handleMove}
+      />
+
+      <LeadDetailScreen
+        lead={detailLead}
+        onClose={() => setDetailLead(null)}
       />
 
       <Toast

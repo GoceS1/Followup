@@ -1,5 +1,5 @@
 import * as Linking from 'expo-linking';
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   Alert,
   Modal,
@@ -21,8 +21,11 @@ import {
 import { normalizePhoneForSms } from '../lib/phone';
 import { fonts } from '../lib/fonts';
 import { colors, radius, spacing, typography } from '../lib/theme';
-import { FollowUpItem, STAGE_COLORS, SentFollowUp, Stage } from '../lib/types';
+import { FollowUpItem, STAGE_COLORS, SCHEDULED_SENT_INDEX, SentFollowUp, Stage } from '../lib/types';
+import { getTeamMember } from '../lib/team';
 import { LineChevron } from './LineChevron';
+import { TeamMemberAvatar } from './TeamMemberAvatar';
+import { TransferLeadSheet } from './TransferLeadSheet';
 
 interface Props {
   item: FollowUpItem | null;
@@ -46,7 +49,12 @@ export function FollowUpDetailScreen({
   onClose,
 }: Props) {
   const insets = useSafeAreaInsets();
-  const { sendFollowUp } = useData();
+  const { sendFollowUp, leads } = useData();
+  const [transferOpen, setTransferOpen] = useState(false);
+
+  const liveLead = item
+    ? leads.find((l) => l.id === item.lead.id) ?? item.lead
+    : null;
 
   const sentForLead = useMemo(
     () => (item ? getSentFollowUpsForLead(item.lead.id, sentFollowUps) : []),
@@ -58,12 +66,13 @@ export function FollowUpDetailScreen({
     [item, sentForLead]
   );
 
-  if (!item) return null;
+  if (!item || !liveLead) return null;
 
-  const fullName = `${item.lead.first_name} ${item.lead.last_name}`;
+  const assignee = getTeamMember(liveLead.assigned_to_id);
+  const fullName = `${liveLead.first_name} ${liveLead.last_name}`;
 
   const handleSend = async () => {
-    const phone = normalizePhoneForSms(item.lead.phone);
+    const phone = normalizePhoneForSms(liveLead.phone);
     if (!phone) {
       Alert.alert('Invalid phone', 'Please update this lead with a valid US phone number.');
       return;
@@ -82,121 +91,173 @@ export function FollowUpDetailScreen({
   };
 
   return (
-    <Modal
-      visible
-      animationType="slide"
-      presentationStyle="fullScreen"
-      onRequestClose={onClose}
-    >
-      <View style={[styles.screen, { paddingTop: insets.top }]}>
-        <View style={styles.topBar}>
-          <Pressable
-            onPress={onClose}
-            hitSlop={12}
-            style={({ pressed }) => [styles.backBtn, pressed && styles.backBtnPressed]}
-          >
-            <LineChevron direction="left" size={20} color={colors.text} />
-            <Text style={styles.backText}>Back</Text>
-          </Pressable>
-          <Text style={[styles.timing, { color: urgencyColor(item.urgency) }]}>
-            {urgencyLabel(item)}
-          </Text>
-        </View>
-
-        <View style={styles.stickyCompose}>
-          <Text style={styles.composeLabel}>Your message</Text>
-          <TextInput
-            value={message}
-            onChangeText={onMessageChange}
-            multiline
-            style={styles.messageInput}
-            placeholderTextColor={colors.textTertiary}
-          />
-          <Pressable
-            onPress={handleSend}
-            style={({ pressed }) => [
-              styles.sendButton,
-              pressed && styles.sendButtonPressed,
-            ]}
-          >
-            <Text style={styles.sendText}>Send via SMS</Text>
-          </Pressable>
-        </View>
-
-        <ScrollView
-          style={styles.profileScroll}
-          showsVerticalScrollIndicator={false}
-          contentContainerStyle={[
-            styles.profileContent,
-            { paddingBottom: insets.bottom + spacing.xl },
-          ]}
-          keyboardShouldPersistTaps="handled"
-        >
-          <Text style={styles.profileName}>{fullName}</Text>
-          <Text style={styles.profilePhone}>{item.lead.phone}</Text>
-
-          <View style={styles.profileSection}>
-            <Text style={styles.profileLabel}>Stage</Text>
-            <View style={styles.stageRow}>
-              {stages.map((stage) => {
-                const isCurrent = stage === item.lead.stage;
-                return (
-                  <View
-                    key={stage}
-                    style={[styles.stagePill, isCurrent && styles.stagePillCurrent]}
-                  >
-                    <View
-                      style={[
-                        styles.stageDot,
-                        { backgroundColor: STAGE_COLORS[stage] },
-                      ]}
-                    />
-                    <Text
-                      style={[
-                        styles.stageText,
-                        isCurrent && styles.stageTextCurrent,
-                      ]}
-                    >
-                      {stage}
-                    </Text>
-                  </View>
-                );
-              })}
-            </View>
+    <>
+      <Modal
+        visible
+        animationType="slide"
+        presentationStyle="fullScreen"
+        onRequestClose={onClose}
+      >
+        <View style={[styles.screen, { paddingTop: insets.top }]}>
+          <View style={styles.topBar}>
+            <Pressable
+              onPress={onClose}
+              hitSlop={12}
+              style={({ pressed }) => [styles.backBtn, pressed && styles.backBtnPressed]}
+            >
+              <LineChevron direction="left" size={20} color={colors.text} />
+              <Text style={styles.backText}>Back</Text>
+            </Pressable>
+            <Text style={[styles.timing, { color: urgencyColor(item.urgency) }]}>
+              {urgencyLabel(item)}
+            </Text>
           </View>
 
-          {item.lead.note.trim() ? (
+          <ScrollView
+            style={styles.profileScroll}
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={styles.profileContent}
+            keyboardShouldPersistTaps="handled"
+          >
+            <Text style={styles.profileName}>{fullName}</Text>
+            <Text style={styles.profilePhone}>{liveLead.phone}</Text>
+
+            {liveLead.address.trim() ? (
+              <Text style={styles.profileAddress}>{liveLead.address}</Text>
+            ) : null}
+
+            {liveLead.second_homeowner_name.trim() || liveLead.second_phone.trim() ? (
+              <View style={styles.profileSection}>
+                <Text style={styles.profileLabel}>Second contact</Text>
+                <Text style={styles.profileSecondary}>
+                  {liveLead.second_homeowner_name.trim() || '—'}
+                  {liveLead.second_phone.trim()
+                    ? ` · ${liveLead.second_phone.trim()}`
+                    : ''}
+                </Text>
+              </View>
+            ) : null}
+
             <View style={styles.profileSection}>
-              <Text style={styles.profileLabel}>Note</Text>
-              <View style={styles.noteBlock}>
-                <Text style={styles.noteText}>{item.lead.note}</Text>
+              <Text style={styles.profileLabel}>Assigned to</Text>
+              {assignee ? (
+                <View style={styles.assigneeRow}>
+                  <TeamMemberAvatar member={assignee} size={36} />
+                  <View style={styles.assigneeTextBlock}>
+                    <Text style={styles.assigneeName}>{assignee.name}</Text>
+                    <Text style={styles.assigneeRole}>{assignee.email}</Text>
+                  </View>
+                </View>
+              ) : (
+                <Text style={styles.profileSecondary}>Unassigned</Text>
+              )}
+              <Pressable
+                onPress={() => setTransferOpen(true)}
+                style={({ pressed }) => [
+                  styles.transferBtn,
+                  pressed && styles.transferBtnPressed,
+                ]}
+              >
+                <Text style={styles.transferBtnText}>Assign to teammate</Text>
+              </Pressable>
+            </View>
+
+            <View style={styles.profileSection}>
+              <Text style={styles.profileLabel}>Stage</Text>
+              <View style={styles.stageRow}>
+                {stages.map((stage) => {
+                  const isCurrent = stage === liveLead.stage;
+                  return (
+                    <View
+                      key={stage}
+                      style={[styles.stagePill, isCurrent && styles.stagePillCurrent]}
+                    >
+                      <View
+                        style={[
+                          styles.stageDot,
+                          { backgroundColor: STAGE_COLORS[stage] },
+                        ]}
+                      />
+                      <Text
+                        style={[
+                          styles.stageText,
+                          isCurrent && styles.stageTextCurrent,
+                        ]}
+                      >
+                        {stage}
+                      </Text>
+                    </View>
+                  );
+                })}
               </View>
             </View>
-          ) : null}
 
-          <View style={styles.profileSection}>
-            <Text style={styles.profileLabel}>Previous follow-ups</Text>
-            {sentForLead.length === 0 ? (
-              <Text style={styles.historyEmpty}>Nothing sent yet</Text>
-            ) : (
-              sentForLead.map((sent) => (
-                <View key={sent.id} style={styles.historyItem}>
-                  <View style={styles.historyMeta}>
-                    <Text style={styles.historyStage}>
-                      {sent.stage} · Message {sent.sequence_index + 1}
-                    </Text>
-                    <Text style={styles.historyDate}>
-                      {formatSentDate(sent.sent_at)}
-                    </Text>
-                  </View>
-                  <Text style={styles.historyMessage}>{sent.message_text}</Text>
+            {liveLead.note.trim() ? (
+              <View style={styles.profileSection}>
+                <Text style={styles.profileLabel}>Note</Text>
+                <View style={styles.noteBlock}>
+                  <Text style={styles.noteText}>{liveLead.note}</Text>
                 </View>
-              ))
-            )}
+              </View>
+            ) : null}
+
+            <View style={styles.profileSection}>
+              <Text style={styles.profileLabel}>Previous follow-ups</Text>
+              {sentForLead.length === 0 ? (
+                <Text style={styles.historyEmpty}>Nothing sent yet</Text>
+              ) : (
+                sentForLead.map((sent) => (
+                  <View key={sent.id} style={styles.historyItem}>
+                    <View style={styles.historyMeta}>
+                      <Text style={styles.historyStage}>
+                        {sent.sequence_index === SCHEDULED_SENT_INDEX
+                          ? 'Scheduled follow-up'
+                          : `${sent.stage} · Message ${sent.sequence_index + 1}`}
+                      </Text>
+                      <Text style={styles.historyDate}>
+                        {formatSentDate(sent.sent_at)}
+                      </Text>
+                    </View>
+                    <Text style={styles.historyMessage}>{sent.message_text}</Text>
+                  </View>
+                ))
+              )}
+            </View>
+          </ScrollView>
+
+          <View
+            style={[
+              styles.composeFooter,
+              { paddingBottom: insets.bottom + spacing.md },
+            ]}
+          >
+            <Text style={styles.composeLabel}>Your message</Text>
+            <TextInput
+              value={message}
+              onChangeText={onMessageChange}
+              multiline
+              style={styles.messageInput}
+              placeholderTextColor={colors.textTertiary}
+            />
+            <Pressable
+              onPress={handleSend}
+              style={({ pressed }) => [
+                styles.sendButton,
+                pressed && styles.sendButtonPressed,
+              ]}
+            >
+              <Text style={styles.sendText}>Send via SMS</Text>
+            </Pressable>
           </View>
-        </ScrollView>
-      </View>
-    </Modal>
+        </View>
+      </Modal>
+
+      <TransferLeadSheet
+        lead={transferOpen ? liveLead : null}
+        visible={transferOpen}
+        onClose={() => setTransferOpen(false)}
+      />
+    </>
   );
 }
 
@@ -234,52 +295,13 @@ const styles = StyleSheet.create({
     textAlign: 'right',
     maxWidth: '50%',
   },
-  stickyCompose: {
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.xs,
-    paddingBottom: spacing.md,
-    backgroundColor: colors.bg,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.border,
-  },
-  composeLabel: {
-    fontFamily: fonts.medium,
-    fontSize: typography.caption,
-    color: colors.textSecondary,
-    marginBottom: spacing.sm,
-  },
-  messageInput: {
-    fontFamily: fonts.regular,
-    fontSize: 15,
-    lineHeight: 24,
-    color: colors.text,
-    minHeight: 64,
-    maxHeight: 120,
-    padding: 0,
-    marginBottom: spacing.md,
-    textAlignVertical: 'top',
-  },
-  sendButton: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.primary,
-    borderRadius: radius.md,
-    paddingVertical: 14,
-  },
-  sendButtonPressed: {
-    opacity: 0.85,
-  },
-  sendText: {
-    fontFamily: fonts.semibold,
-    fontSize: typography.body,
-    color: '#FFFFFF',
-  },
   profileScroll: {
     flex: 1,
   },
   profileContent: {
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.lg,
+    paddingBottom: spacing.md,
   },
   profileName: {
     fontFamily: fonts.bold,
@@ -292,7 +314,20 @@ const styles = StyleSheet.create({
     fontFamily: fonts.regular,
     fontSize: typography.body,
     color: colors.textSecondary,
+    marginBottom: 4,
+  },
+  profileAddress: {
+    fontFamily: fonts.regular,
+    fontSize: typography.body,
+    color: colors.textSecondary,
+    lineHeight: 22,
     marginBottom: spacing.lg,
+  },
+  profileSecondary: {
+    fontFamily: fonts.regular,
+    fontSize: typography.body,
+    color: colors.textSecondary,
+    lineHeight: 22,
   },
   profileSection: {
     marginBottom: spacing.lg,
@@ -302,6 +337,45 @@ const styles = StyleSheet.create({
     fontSize: typography.caption,
     color: colors.textSecondary,
     marginBottom: spacing.sm,
+  },
+  assigneeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 16,
+    marginBottom: spacing.md,
+  },
+  assigneeTextBlock: {
+    flex: 1,
+    minWidth: 0,
+  },
+  assigneeName: {
+    fontFamily: fonts.semibold,
+    fontSize: typography.body,
+    color: colors.text,
+  },
+  assigneeRole: {
+    fontFamily: fonts.regular,
+    fontSize: typography.caption,
+    color: colors.textSecondary,
+    marginTop: 2,
+  },
+  transferBtn: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.surface,
+    borderRadius: radius.md,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.border,
+    paddingVertical: 14,
+  },
+  transferBtnPressed: {
+    backgroundColor: colors.primaryMuted,
+    borderColor: colors.text,
+  },
+  transferBtnText: {
+    fontFamily: fonts.semibold,
+    fontSize: typography.body,
+    color: colors.text,
   },
   stageRow: {
     flexDirection: 'row',
@@ -385,5 +459,44 @@ const styles = StyleSheet.create({
     fontSize: typography.caption,
     color: colors.text,
     lineHeight: 20,
+  },
+  composeFooter: {
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.md,
+    backgroundColor: colors.bg,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.border,
+  },
+  composeLabel: {
+    fontFamily: fonts.medium,
+    fontSize: typography.caption,
+    color: colors.textSecondary,
+    marginBottom: spacing.sm,
+  },
+  messageInput: {
+    fontFamily: fonts.regular,
+    fontSize: 15,
+    lineHeight: 24,
+    color: colors.text,
+    minHeight: 64,
+    maxHeight: 120,
+    padding: 0,
+    marginBottom: spacing.md,
+    textAlignVertical: 'top',
+  },
+  sendButton: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.primary,
+    borderRadius: radius.md,
+    paddingVertical: 14,
+  },
+  sendButtonPressed: {
+    opacity: 0.85,
+  },
+  sendText: {
+    fontFamily: fonts.semibold,
+    fontSize: typography.body,
+    color: '#FFFFFF',
   },
 });

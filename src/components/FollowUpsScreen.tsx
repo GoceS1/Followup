@@ -1,14 +1,18 @@
 import React, { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useData } from '../context/DataContext';
+import { followUpItemKey } from '../lib/followups';
 import { fonts } from '../lib/fonts';
 import { colors, radius, spacing, typography } from '../lib/theme';
 import { FollowUpItem } from '../lib/types';
+import { FollowUpCalendarView } from './FollowUpCalendarView';
 import { FollowUpCard } from './FollowUpCard';
 import { FollowUpDetailScreen } from './FollowUpDetailScreen';
 
 type FilterKey = FollowUpItem['urgency'];
+type ViewMode = 'list' | 'calendar';
 
 const FILTERS: {
   key: FilterKey;
@@ -75,8 +79,7 @@ export function FollowUpsScreen() {
   const [selected, setSelected] = useState<FollowUpItem | null>(null);
   const [edits, setEdits] = useState<Record<string, string>>({});
 
-  const messageKey = (item: FollowUpItem) =>
-    `${item.lead.id}-${item.sequenceIndex}`;
+  const messageKey = (item: FollowUpItem) => followUpItemKey(item);
 
   const getMessage = (item: FollowUpItem) =>
     edits[messageKey(item)] ?? item.message;
@@ -101,6 +104,7 @@ export function FollowUpsScreen() {
   }, [counts.overdue, counts.today]);
 
   const [filter, setFilter] = useState<FilterKey>(defaultFilter);
+  const [viewMode, setViewMode] = useState<ViewMode>('list');
   const activeFilter = followUps.length > 0 ? filter : defaultFilter;
 
   const filtered = useMemo(
@@ -113,52 +117,85 @@ export function FollowUpsScreen() {
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>
       <View style={styles.header}>
-        <Text style={styles.title}>Follow-Ups</Text>
-        <Text style={styles.subtitle}>
-          {totalPending === 0
-            ? 'Nothing pending right now'
-            : `${totalPending} pending`}
-        </Text>
-      </View>
-
-      <View style={styles.segmentWrap}>
-        <SegmentSwitch counts={counts} active={activeFilter} onChange={setFilter} />
-      </View>
-
-      <ScrollView
-        contentContainerStyle={[
-          styles.list,
-          { paddingBottom: insets.bottom + 110 },
-        ]}
-        showsVerticalScrollIndicator={false}
-      >
-        {loading ? (
-          <Text style={styles.empty}>Loading…</Text>
-        ) : filtered.length === 0 ? (
-          <View style={styles.emptyState}>
-            <Text style={styles.emptyTitle}>
+        <View style={styles.headerRow}>
+          <View style={styles.headerText}>
+            <Text style={styles.title}>Follow-Ups</Text>
+            <Text style={styles.subtitle}>
               {totalPending === 0
-                ? 'All caught up'
-                : `No ${FILTERS.find((f) => f.key === activeFilter)?.label.toLowerCase()} follow-ups`}
-            </Text>
-            <Text style={styles.emptyBody}>
-              {totalPending === 0
-                ? 'Add leads or move them on the pipeline to trigger follow-up sequences.'
-                : 'Switch to another tab above to see other follow-ups.'}
+                ? 'Nothing pending right now'
+                : `${totalPending} pending`}
             </Text>
           </View>
-        ) : (
-          filtered.map((item) => (
-            <FollowUpCard
-              key={messageKey(item)}
-              item={item}
-              message={getMessage(item)}
-              onMessageChange={(text) => setMessage(item, text)}
-              onOpenDetail={setSelected}
+          <Pressable
+            onPress={() =>
+              setViewMode((mode) => (mode === 'list' ? 'calendar' : 'list'))
+            }
+            hitSlop={8}
+            style={({ pressed }) => [
+              styles.viewToggle,
+              pressed && styles.viewTogglePressed,
+            ]}
+            accessibilityLabel={
+              viewMode === 'list' ? 'Switch to calendar view' : 'Switch to list view'
+            }
+          >
+            <Ionicons
+              name={viewMode === 'list' ? 'calendar-outline' : 'list-outline'}
+              size={22}
+              color={colors.text}
             />
-          ))
-        )}
-      </ScrollView>
+          </Pressable>
+        </View>
+      </View>
+
+      {viewMode === 'list' ? (
+        <>
+          <View style={styles.segmentWrap}>
+            <SegmentSwitch counts={counts} active={activeFilter} onChange={setFilter} />
+          </View>
+
+          <ScrollView
+            contentContainerStyle={[
+              styles.list,
+              { paddingBottom: insets.bottom + 110 },
+            ]}
+            showsVerticalScrollIndicator={false}
+          >
+            {loading ? (
+              <Text style={styles.empty}>Loading…</Text>
+            ) : filtered.length === 0 ? (
+              <View style={styles.emptyState}>
+                <Text style={styles.emptyTitle}>
+                  {totalPending === 0
+                    ? 'All caught up'
+                    : `No ${FILTERS.find((f) => f.key === activeFilter)?.label.toLowerCase()} follow-ups`}
+                </Text>
+                <Text style={styles.emptyBody}>
+                  {totalPending === 0
+                    ? 'Add leads, schedule follow-ups, or move stages on the pipeline.'
+                    : 'Switch to another tab above to see other follow-ups.'}
+                </Text>
+              </View>
+            ) : (
+              filtered.map((item) => (
+                <FollowUpCard
+                  key={messageKey(item)}
+                  item={item}
+                  message={getMessage(item)}
+                  onMessageChange={(text) => setMessage(item, text)}
+                  onOpenDetail={setSelected}
+                />
+              ))
+            )}
+          </ScrollView>
+        </>
+      ) : (
+        <FollowUpCalendarView
+          followUps={followUps}
+          onOpenDetail={setSelected}
+          bottomInset={insets.bottom + 110}
+        />
+      )}
 
       <FollowUpDetailScreen
         item={selected}
@@ -180,6 +217,31 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.md,
     paddingBottom: spacing.sm,
+  },
+  headerRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+  },
+  headerText: {
+    flex: 1,
+    minWidth: 0,
+  },
+  viewToggle: {
+    width: 40,
+    height: 40,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: radius.md,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+    marginTop: 2,
+  },
+  viewTogglePressed: {
+    backgroundColor: colors.primaryMuted,
+    borderColor: colors.borderStrong,
   },
   title: {
     fontFamily: fonts.bold,

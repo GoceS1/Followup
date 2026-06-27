@@ -18,10 +18,12 @@ export function LeadCard({
   lead,
   onAdvance,
   onOtherStage,
+  onOpenDetail,
 }: {
   lead: Lead;
   onAdvance: (lead: Lead) => void;
   onOtherStage: (lead: Lead) => void;
+  onOpenDetail: (lead: Lead) => void;
 }) {
   const { updateLeadNote } = useData();
   const nextStage = getPipelineNext(lead.stage);
@@ -46,14 +48,36 @@ export function LeadCard({
 
   return (
     <View style={styles.card}>
-      <View style={styles.cardHeader}>
-        <Text style={styles.cardName} numberOfLines={1}>
-          {lead.first_name} {lead.last_name}
-        </Text>
+      <Pressable
+        onPress={() => onOpenDetail(lead)}
+        style={({ pressed }) => [styles.openArea, pressed && styles.openAreaPressed]}
+      >
+        <View style={styles.cardHeader}>
+          <Text style={styles.cardName} numberOfLines={1}>
+            {lead.first_name} {lead.last_name}
+          </Text>
+          <Text style={styles.openChevron}>›</Text>
+        </View>
+
         <Text style={styles.cardPhone} numberOfLines={1}>
           {lead.phone}
         </Text>
-      </View>
+
+        {lead.address.trim() ? (
+          <Text style={styles.cardAddress} numberOfLines={2}>
+            {lead.address}
+          </Text>
+        ) : null}
+
+        {lead.second_homeowner_name.trim() || lead.second_phone.trim() ? (
+          <Text style={styles.cardSecondContact} numberOfLines={2}>
+            {lead.second_homeowner_name.trim()
+              ? `Also: ${lead.second_homeowner_name.trim()}`
+              : 'Also:'}
+            {lead.second_phone.trim() ? ` · ${lead.second_phone.trim()}` : ''}
+          </Text>
+        ) : null}
+      </Pressable>
 
       <View style={styles.noteSection}>
         <Text style={styles.noteLabel}>Note</Text>
@@ -113,6 +137,16 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     gap: spacing.sm,
   },
+  openArea: {
+    marginHorizontal: -4,
+    marginTop: -4,
+    padding: 4,
+    borderRadius: radius.sm,
+    gap: 2,
+  },
+  openAreaPressed: {
+    backgroundColor: colors.primaryMuted,
+  },
   cardHeader: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -125,12 +159,28 @@ const styles = StyleSheet.create({
     color: colors.text,
     flex: 1,
   },
+  openChevron: {
+    fontFamily: fonts.regular,
+    fontSize: 20,
+    color: colors.textTertiary,
+    flexShrink: 0,
+  },
   cardPhone: {
     fontFamily: fonts.regular,
     fontSize: typography.small,
     color: colors.textSecondary,
-    flexShrink: 0,
-    textAlign: 'right',
+  },
+  cardAddress: {
+    fontFamily: fonts.regular,
+    fontSize: typography.small,
+    color: colors.textSecondary,
+    lineHeight: 18,
+  },
+  cardSecondContact: {
+    fontFamily: fonts.regular,
+    fontSize: typography.small,
+    color: colors.textTertiary,
+    lineHeight: 18,
   },
   noteSection: {
     gap: 0,

@@ -12,26 +12,31 @@ interface Props {
   onAddPress: () => void;
 }
 
+/** Fixed slot so every tab glyph aligns; Pipeline/Follow-Ups SVGs use viewBox scaling. */
 const ICON_SLOT = 36;
-const ICON_SIZES = { group: 32, send: 24 } as const;
+const SVG_SIZES = { group: 32, send: 24 } as const;
+const ION_SIZE = 26;
 
 function TabItem({
   label,
-  icon,
   active,
   onPress,
+  children,
 }: {
   label: string;
-  icon: 'group' | 'send';
   active: boolean;
   onPress: () => void;
+  children: React.ReactNode;
 }) {
   return (
-    <Pressable onPress={onPress} style={styles.tab} hitSlop={8}>
-      <View style={styles.iconSlot}>
-        <TabIcon name={icon} active={active} size={ICON_SIZES[icon]} />
-      </View>
-      <Text style={[styles.tabLabel, active && styles.tabLabelActive]}>{label}</Text>
+    <Pressable onPress={onPress} style={styles.tab} hitSlop={6}>
+      <View style={styles.iconSlot}>{children}</View>
+      <Text
+        style={[styles.tabLabel, active && styles.tabLabelActive]}
+        numberOfLines={1}
+      >
+        {label}
+      </Text>
     </Pressable>
   );
 }
@@ -41,12 +46,17 @@ export function BottomTabBar({ activeIndex, onTabPress, onAddPress }: Props) {
 
   return (
     <View style={[styles.container, { paddingBottom: Math.max(insets.bottom, 10) }]}>
-      <TabItem
-        label="Pipeline"
-        icon="group"
-        active={activeIndex === 0}
-        onPress={() => onTabPress(0)}
-      />
+      <TabItem label="Home" active={activeIndex === 0} onPress={() => onTabPress(0)}>
+        <Ionicons
+          name={activeIndex === 0 ? 'home' : 'home-outline'}
+          size={ION_SIZE}
+          color={activeIndex === 0 ? colors.text : colors.textTertiary}
+        />
+      </TabItem>
+
+      <TabItem label="Pipeline" active={activeIndex === 1} onPress={() => onTabPress(1)}>
+        <TabIcon name="group" active={activeIndex === 1} size={SVG_SIZES.group} />
+      </TabItem>
 
       <View style={styles.fabSlot}>
         <Pressable
@@ -58,12 +68,17 @@ export function BottomTabBar({ activeIndex, onTabPress, onAddPress }: Props) {
         </Pressable>
       </View>
 
-      <TabItem
-        label="Follow-Ups"
-        icon="send"
-        active={activeIndex === 1}
-        onPress={() => onTabPress(1)}
-      />
+      <TabItem label="Follow-Ups" active={activeIndex === 2} onPress={() => onTabPress(2)}>
+        <TabIcon name="send" active={activeIndex === 2} size={SVG_SIZES.send} />
+      </TabItem>
+
+      <TabItem label="Profile" active={activeIndex === 3} onPress={() => onTabPress(3)}>
+        <Ionicons
+          name={activeIndex === 3 ? 'person' : 'person-outline'}
+          size={ION_SIZE}
+          color={activeIndex === 3 ? colors.text : colors.textTertiary}
+        />
+      </TabItem>
     </View>
   );
 }
@@ -74,6 +89,7 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
+    zIndex: 1,
     flexDirection: 'row',
     alignItems: 'flex-end',
     justifyContent: 'space-between',
@@ -81,7 +97,7 @@ const styles = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: colors.border,
     paddingTop: spacing.sm,
-    paddingHorizontal: spacing.lg,
+    paddingHorizontal: spacing.sm,
   },
   tab: {
     flex: 1,
@@ -89,6 +105,7 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
     paddingTop: 6,
     paddingBottom: 2,
+    minWidth: 0,
   },
   iconSlot: {
     width: ICON_SLOT,
@@ -109,7 +126,7 @@ const styles = StyleSheet.create({
     color: colors.text,
   },
   fabSlot: {
-    width: 72,
+    width: 56,
     alignItems: 'center',
     justifyContent: 'flex-end',
   },

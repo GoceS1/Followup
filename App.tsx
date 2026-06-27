@@ -13,9 +13,17 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AddLeadModal } from './src/components/AddLeadModal';
 import { BottomTabBar } from './src/components/BottomTabBar';
 import { FollowUpsScreen } from './src/components/FollowUpsScreen';
+import { HomeScreen } from './src/components/HomeScreen';
 import { KanbanScreen } from './src/components/KanbanScreen';
+import { ProfileScreen } from './src/components/ProfileScreen';
+import { ScheduleFollowUpModal } from './src/components/ScheduleFollowUpModal';
 import { ScreenPager, ScreenPagerHandle } from './src/components/ScreenPager';
+import {
+  AppNavigationProvider,
+  TAB,
+} from './src/context/AppNavigationContext';
 import { DataProvider } from './src/context/DataContext';
+import { TeamProvider } from './src/context/TeamContext';
 import { colors } from './src/lib/theme';
 
 export default function App() {
@@ -25,8 +33,9 @@ export default function App() {
     Inter_600SemiBold,
     Inter_700Bold,
   });
-  const [activeIndex, setActiveIndex] = useState(1);
-  const [addVisible, setAddVisible] = useState(false);
+  const [activeIndex, setActiveIndex] = useState(TAB.home);
+  const [addLeadVisible, setAddLeadVisible] = useState(false);
+  const [scheduleVisible, setScheduleVisible] = useState(false);
   const pagerRef = useRef<ScreenPagerHandle>(null);
 
   if (!fontsLoaded) {
@@ -42,33 +51,52 @@ export default function App() {
     pagerRef.current?.setPage(index);
   };
 
+  const handleAddPress = () => {
+    if (activeIndex === TAB.followUps) {
+      setScheduleVisible(true);
+    } else {
+      setAddLeadVisible(true);
+    }
+  };
+
   const app = (
     <SafeAreaProvider>
-      <DataProvider>
-        <StatusBar style="dark" />
-        <View style={styles.root}>
-          <ScreenPager
-            ref={pagerRef}
-            initialPage={1}
-            activeIndex={activeIndex}
-            onPageChange={setActiveIndex}
-          >
-            <KanbanScreen />
-            <FollowUpsScreen />
-          </ScreenPager>
+      <TeamProvider>
+        <DataProvider>
+          <AppNavigationProvider goToTab={goToPage}>
+            <StatusBar style="dark" />
+            <View style={styles.root}>
+              <ScreenPager
+                ref={pagerRef}
+                initialPage={TAB.home}
+                activeIndex={activeIndex}
+                onPageChange={setActiveIndex}
+              >
+                <HomeScreen />
+                <KanbanScreen />
+                <FollowUpsScreen />
+                <ProfileScreen />
+              </ScreenPager>
 
-          <BottomTabBar
-            activeIndex={activeIndex}
-            onTabPress={goToPage}
-            onAddPress={() => setAddVisible(true)}
-          />
+              <BottomTabBar
+                activeIndex={activeIndex}
+                onTabPress={goToPage}
+                onAddPress={handleAddPress}
+              />
 
-          <AddLeadModal
-            visible={addVisible}
-            onClose={() => setAddVisible(false)}
-          />
-        </View>
-      </DataProvider>
+              <AddLeadModal
+                visible={addLeadVisible}
+                onClose={() => setAddLeadVisible(false)}
+              />
+
+              <ScheduleFollowUpModal
+                visible={scheduleVisible}
+                onClose={() => setScheduleVisible(false)}
+              />
+            </View>
+          </AppNavigationProvider>
+        </DataProvider>
+      </TeamProvider>
     </SafeAreaProvider>
   );
 
